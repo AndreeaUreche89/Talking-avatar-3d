@@ -1,0 +1,8 @@
+fastapi>=0.110
+uvicorn>=0.29
+httpx>=0.27
+pydantic>=2.5
+pytest>=8.0
+# Pronuntia engleza: dictionarul CMU (cerinta "biblioteci tip g2p").
+# La prima rulare descarca automat datele NLTK (cmudict, tagger); e nevoie de internet o data.
+g2p_en>=2.1

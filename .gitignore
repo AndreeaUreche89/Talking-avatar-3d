@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.env
+*.wav
+
+# Piper TTS și vocile: mari (~160 MB), se descarcă separat (vezi README, „Piper TTS”)
+tools/piper/
+tools/piper-voices/

@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Talking Avatar 3D</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%97%A3%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Manrope:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/three.module.js",
+        "three/addons/": "./vendor/three/addons/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div class="app">
+    <!-- ======================= SCENA 3D ======================= -->
+    <main class="stage" id="stage">
+      <canvas id="view" aria-label="Avatar 3D"></canvas>
+
+      <header class="stage-top">
+        <div class="brand glass">
+          <span class="brand-mark" role="img" aria-label="Andreea" title="Andreea"></span>
+          <div>
+            <strong>Andreea</strong>
+            <small>Talking Avatar 3D · lip-sync · Ollama · Three.js</small>
+          </div>
+        </div>
+        <div class="chips">
+          <span id="llmStatus" class="chip">checking Ollama…</span>
+          <span id="visemeChip" class="chip chip-viseme" title="Current viseme">SIL</span>
+        </div>
+      </header>
+
+      <div id="loading" class="loading"><span class="spinner"></span>Generating the avatar…</div>
+      <p id="subtitle" class="subtitle" aria-live="polite"></p>
+      <button type="button" id="introBtn" class="intro-btn glass" hidden>
+        <span aria-hidden="true">▶</span> Say hello to Andreea
+      </button>
+
+      <!-- cadrul camerei -->
+      <div class="views glass" role="group" aria-label="Camera">
+        <button type="button" data-view="full" class="on" title="Full body (F)">Full body</button>
+        <button type="button" data-view="half" title="Waist up (H)">Half</button>
+        <button type="button" data-view="face" title="Close-up (C)">Face</button>
+        <span class="sep" aria-hidden="true"></span>
+        <button type="button" id="counterBtn" class="counter-btn" title="Walk behind the counter (B)"><span aria-hidden="true">🏪</span>Behind counter</button>
+      </div>
+
+      <!-- gesturile corpului (și tastele 1-8) -->
+      <nav class="gestures glass" aria-label="Gestures">
+        <button type="button" data-gesture="wave" title="Wave (1)"><span aria-hidden="true">👋</span>Wave</button>
+        <button type="button" data-gesture="cheer" title="Cheer (2)"><span aria-hidden="true">🙌</span>Cheer</button>
+        <button type="button" data-gesture="think" title="Think (3)"><span aria-hidden="true">🤔</span>Think</button>
+        <button type="button" data-gesture="shrug" title="Shrug (4)"><span aria-hidden="true">🤷</span>Shrug</button>
+        <button type="button" data-gesture="bow" title="Bow (5)"><span aria-hidden="true">🙇</span>Bow</button>
+        <button type="button" data-gesture="dance" title="Dance (6)"><span aria-hidden="true">💃</span>Dance</button>
+        <button type="button" data-gesture="spin" title="Spin (7)"><span aria-hidden="true">🌀</span>Spin</button>
+        <button type="button" data-gesture="nod" title="Nod (8)"><span aria-hidden="true">🙂</span>Nod</button>
+        <span class="sep" aria-hidden="true"></span>
+        <button type="button" id="blowBtn" class="blow" title="Blow my mind: for impatient patients and SIUI outages (9)"><span aria-hidden="true">🤯</span>Blow my mind</button>
+      </nav>
+
+      <section id="debugPanel" class="debug glass" hidden>
+        <h3>ARKit blendshapes <span class="muted">(current weights)</span></h3>
+        <div id="bars" class="bars"></div>
+        <h3>Viseme timeline</h3>
+        <canvas id="timelineCanvas" class="timeline" height="56"></canvas>
+        <div id="phonemes" class="phonemes"></div>
+      </section>
+
+      <dl id="metrics" class="metrics glass"></dl>
+    </main>
+
+    <!-- ======================= PANOU LATERAL ======================= -->
+    <aside class="panel glass">
+      <div class="panel-head">
+        <div>
+          <h1>Chat</h1>
+          <p>Write in any language, Andreea answers out loud.</p>
+        </div>
+        <div class="segmented" role="radiogroup" aria-label="Mode">
+          <label title="The local LLM answers"><input type="radio" name="mode" value="llm" form="form" checked><span>LLM</span></label>
+          <label title="The avatar reads your text"><input type="radio" name="mode" value="direct" form="form"><span>Direct</span></label>
+        </div>
+      </div>
+
+      <div id="chat" class="chat">
+        <div class="msg system">
+          <strong>Hi! I'm Andreea.</strong>
+          Ask me something: the answer comes from the local Ollama model, word by word, and I start speaking after the first sentence.
+          <div class="suggestions">
+            <button type="button" data-prompt="What is a blendshape?">What is a blendshape?</button>
+            <button type="button" data-prompt="How does lip-sync work?">How does lip-sync work?</button>
+            <button type="button" data-prompt="Tell me something about yourself.">Tell me about yourself</button>
+          </div>
+        </div>
+      </div>
+
+      <form id="form" class="composer">
+        <textarea id="input" rows="2" placeholder="Type a message…" title="Enter to send, Shift+Enter for a new line"></textarea>
+        <div class="composer-actions">
+          <button type="button" id="stop" class="ghost icon" title="Stop speaking" aria-label="Stop">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2.5"/></svg>
+          </button>
+          <button type="submit" id="send" class="primary icon" title="Send" aria-label="Send">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12 20 4l-4 16-4-6.5L4 12Z"/></svg>
+          </button>
+        </div>
+      </form>
+
+      <details class="settings">
+        <summary>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Zm8.4-2.1.1-1.4-.1-1.4 2-1.6-2-3.4-2.4 1a8 8 0 0 0-2.4-1.4L15.2 2h-4l-.4 2.6a8 8 0 0 0-2.4 1.4l-2.4-1-2 3.4 2 1.6-.1 1.4.1 1.4-2 1.6 2 3.4 2.4-1a8 8 0 0 0 2.4 1.4l.4 2.6h4l.4-2.6a8 8 0 0 0 2.4-1.4l2.4 1 2-3.4-2-1.6Z"/></svg>
+          Settings
+        </summary>
+
+        <section class="group">
+          <h2>Conversation</h2>
+          <div class="grid">
+            <label>Language
+              <select id="lang" autocomplete="off">
+                <option value="en" selected>English</option>
+                <option value="ro">Română</option>
+              </select>
+            </label>
+            <label>Ollama model
+              <select id="model"><option value="">(automatic)</option></select>
+            </label>
+            <label class="switch span2"><input type="checkbox" id="demo"><span></span>Demo mode (no Ollama)</label>
+          </div>
+        </section>
+
+        <section class="group">
+          <h2>Voice</h2>
+          <div class="grid">
+            <label>Speech synthesis
+              <select id="tts">
+                <option value="browser">Browser (Web Speech)</option>
+                <option value="piper">Piper (server)</option>
+                <option value="none">No sound</option>
+              </select>
+            </label>
+            <label>Voice
+              <select id="voice"></select>
+            </label>
+            <label class="span2">Speech rate <output id="rateOut">1.0×</output>
+              <input type="range" id="rate" min="0.6" max="1.6" step="0.05" value="1">
+            </label>
+          </div>
+        </section>
+
+        <section class="group">
+          <h2>Animation</h2>
+          <div class="grid">
+            <label>Articulation intensity <output id="intensityOut">1.0</output>
+              <input type="range" id="intensity" min="0.4" max="1.6" step="0.05" value="1">
+            </label>
+            <label>Lerp smoothing (k) <output id="lerpOut">18</output>
+              <input type="range" id="lerp" min="4" max="40" step="1" value="18">
+            </label>
+            <label class="switch"><input type="checkbox" id="idle" checked><span></span>Idle motion</label>
+            <label class="switch"><input type="checkbox" id="noLerp"><span></span>No interpolation</label>
+            <label class="switch"><input type="checkbox" id="wireframe"><span></span>Wireframe</label>
+            <label class="switch"><input type="checkbox" id="debug"><span></span>Debug panel</label>
+          </div>
+        </section>
+
+        <section class="group">
+          <h2>Avatar</h2>
+          <div class="grid">
+            <button type="button" id="procedural" class="ghost">Procedural avatar</button>
+            <button type="button" id="bundledGlb" class="ghost" title="Load models/andreea.glb, exported from the procedural avatar">Andreea (.glb)</button>
+            <label class="file span2">Load .glb model
+              <input type="file" id="glb" accept=".glb,.gltf">
+            </label>
+            <button type="button" id="exportGlb" class="ghost span2" title="Download the procedural avatar as a binary glTF file with ARKit morph targets">Export .glb</button>
+          </div>
+          <p id="modelInfo" class="muted small"></p>
+        </section>
+      </details>
+    </aside>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
